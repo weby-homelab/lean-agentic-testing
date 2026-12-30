@@ -1,6 +1,6 @@
 [project]
 name = "lean-agentic-testing"
-version = "2.0.0"
+version = "2.0.1"
 description = "Universal Lean Agentic Testing & TDD v2.0 — risk-based L0-L4/T0-T7 Agent Skill and CLI toolkit for AI coding agents."
 readme = "README.md"
 license = "MIT"

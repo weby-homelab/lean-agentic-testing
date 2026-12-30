@@ -144,24 +144,41 @@ def _is_python_test_file(rel_path: str) -> bool:
     return name.endswith(".py") and (name.startswith("test_") or name.endswith("_test.py"))
 
 
-def _module_stem_from_path(rel_path: str, source_roots: list[str] | None = None) -> str | None:
+def _module_stems_from_path(rel_path: str, source_roots: list[str] | None = None) -> list[str]:
+    """Return candidate Python module stems for both full-path/PEP-420 and stripped source roots."""
     if not rel_path.endswith(".py"):
-        return None
-    parts = list(Path(rel_path).with_suffix("").parts)
+        return []
+    no_ext = Path(rel_path).with_suffix("")
+    full_parts = list(no_ext.parts)
+    if full_parts and full_parts[-1] == "__init__":
+        full_parts = full_parts[:-1]
+    stems: list[str] = []
+    if full_parts:
+        stems.append(".".join(full_parts))
+
     roots = [r.strip("/").replace("\\", "/") for r in (source_roots or ["src", "python", "lib"])]
-    norm_no_ext = Path(rel_path).with_suffix("").as_posix()
+    norm_no_ext = no_ext.as_posix()
     for root in sorted(roots, key=len, reverse=True):
         if root and norm_no_ext.startswith(root + "/"):
-            parts = list(Path(norm_no_ext[len(root) + 1 :]).parts)
+            stripped_parts = list(Path(norm_no_ext[len(root) + 1 :]).parts)
+            if stripped_parts and stripped_parts[-1] == "__init__":
+                stripped_parts = stripped_parts[:-1]
+            if stripped_parts:
+                stripped = ".".join(stripped_parts)
+                if stripped not in stems:
+                    stems.append(stripped)
             break
-    if parts and parts[-1] == "__init__":
-        parts = parts[:-1]
-    return ".".join(parts) if parts else None
+    return stems
 
 
-def _python_tests_importing(repo: Path, module_name: str, test_roots: list[str]) -> list[str]:
-    """Find Python test files whose AST imports match module_name or its final symbol."""
-    short = module_name.rsplit(".", 1)[-1]
+def _python_tests_importing(
+    repo: Path, module_names: list[str] | str, test_roots: list[str]
+) -> list[str]:
+    """Find Python test files whose AST imports match any candidate module stem."""
+    candidates = [module_names] if isinstance(module_names, str) else list(module_names)
+    if not candidates:
+        return []
+    short_by_mod = {m: m.rsplit(".", 1)[-1] for m in candidates}
     matched: set[str] = set()
     for root_rel in test_roots:
         root = repo / root_rel
@@ -176,20 +193,27 @@ def _python_tests_importing(repo: Path, module_name: str, test_roots: list[str])
             hit = False
             for node in ast.walk(tree):
                 if isinstance(node, ast.ImportFrom) and node.module:
-                    if node.module == module_name or node.module.startswith(module_name + "."):
-                        hit = True
+                    for module_name, short in short_by_mod.items():
+                        if node.module == module_name or node.module.startswith(module_name + "."):
+                            hit = True
+                            break
+                        if module_name.startswith(node.module + ".") and any(
+                            alias.name == short for alias in node.names
+                        ):
+                            hit = True
+                            break
+                    if hit:
                         break
-                    if module_name.startswith(node.module + ".") and any(
-                        alias.name == short for alias in node.names
-                    ):
-                        hit = True
+                elif isinstance(node, ast.Import):
+                    for module_name in candidates:
+                        if any(
+                            alias.name == module_name or alias.name.startswith(module_name + ".")
+                            for alias in node.names
+                        ):
+                            hit = True
+                            break
+                    if hit:
                         break
-                elif isinstance(node, ast.Import) and any(
-                    alias.name == module_name or alias.name.startswith(module_name + ".")
-                    for alias in node.names
-                ):
-                    hit = True
-                    break
             if hit:
                 matched.add(test_file.relative_to(repo).as_posix())
     return sorted(matched)
@@ -381,6 +405,22 @@ def select_tests(
             selected.add(f"go:{pkg_target}")
             reasons.append(f"{path}: direct Go test file changed (T1)")
             matched_any = True
+        elif (
+            path.endswith(".sh")
+            and (Path(path).name.startswith("test_") or Path(path).name == "run_all.sh")
+            and (repo / path).is_file()
+        ):
+            selected.add(path)
+            reasons.append(f"{path}: direct Bash test file changed (T1)")
+            matched_any = True
+        elif (
+            path.endswith(".ps1")
+            and Path(path).name.startswith("test_")
+            and (repo / path).is_file()
+        ):
+            selected.add(path)
+            reasons.append(f"{path}: direct PowerShell test file changed (T1)")
+            matched_any = True
 
         # Explicit profile mappings
         for rule in mappings:
@@ -395,16 +435,16 @@ def select_tests(
                 reasons.append(f"{path}: matched rule '{pat}' -> {rule.get('reason', rule_tier)}")
                 matched_any = True
 
-        # AST import graph for Python source files
+        # AST import graph for Python source files (full/PEP-420 & stripped source_roots)
         if path.endswith(".py") and not _is_python_test_file(path):
-            mod = _module_stem_from_path(path, source_roots)
-            if mod:
-                importers = _python_tests_importing(repo, mod, test_roots)
+            mods = _module_stems_from_path(path, source_roots)
+            if mods:
+                importers = _python_tests_importing(repo, mods, test_roots)
                 if importers:
                     selected.update(importers)
                     tier = _max_tier(tier, "T2" if len(importers) <= 3 else "T4")
                     reasons.append(
-                        f"{path}: AST import match for '{mod}' ({len(importers)} test file(s))"
+                        f"{path}: AST import match for '{', '.join(mods)}' ({len(importers)} test file(s))"
                     )
                     matched_any = True
 
@@ -472,6 +512,7 @@ def select_tests(
             if t.endswith(".py")
             or (
                 not t.startswith(("crate:", "go:"))
+                and not t.endswith((".sh", ".ps1"))
                 and not JS_TEST_RE.search(t)
                 and (repo / t).is_dir()
             )
@@ -485,34 +526,80 @@ def select_tests(
         crates = sorted(t.split(":", 1)[1] for t in selected if t.startswith("crate:"))
         go_pkgs = sorted(t.split(":", 1)[1] for t in selected if t.startswith("go:"))
         js_targets = sorted(t for t in selected if JS_TEST_RE.search(t))
+        sh_targets = sorted(t for t in selected if t.endswith(".sh"))
+        ps1_targets = sorted(t for t in selected if t.endswith(".ps1"))
 
         if py_targets:
-            pytest_cmd = ["pytest"]
-            for runner in profile.get("test_runners") or []:
-                if (
-                    isinstance(runner, dict)
-                    and runner.get("name") == "pytest"
-                    and isinstance(runner.get("command"), list)
-                    and runner["command"]
-                ):
-                    pytest_cmd = [str(x) for x in runner["command"]]
-                    break
-            extra_flags = ["-q", "--override-ini=addopts="]
-            uses_no_tach = (repo / "tach.toml").is_file() or any(
-                "-p" in (entry.get("argv") or []) and "no:tach" in (entry.get("argv") or [])
-                for group in commands_cfg.values()
-                if isinstance(group, list)
-                for entry in group
-                if isinstance(entry, dict)
+            runners_list = [r for r in (profile.get("test_runners") or []) if isinstance(r, dict)]
+            pytest_runner = next(
+                (
+                    r
+                    for r in runners_list
+                    if r.get("name") == "pytest"
+                    and isinstance(r.get("command"), list)
+                    and r["command"]
+                ),
+                None,
             )
-            if uses_no_tach:
-                extra_flags.extend(["-p", "no:tach"])
-            cmds.append(
-                {"name": "pytest_selected", "argv": [*pytest_cmd, *py_targets, *extra_flags]}
+            unittest_runner = next(
+                (
+                    r
+                    for r in runners_list
+                    if r.get("name") == "unittest"
+                    and isinstance(r.get("command"), list)
+                    and r["command"]
+                ),
+                None,
             )
+            if pytest_runner is None and unittest_runner is not None:
+                unit_cmd = [str(x) for x in unittest_runner["command"]]
+                cmds.append({"name": "unittest_selected", "argv": [*unit_cmd, *py_targets]})
+            else:
+                pytest_cmd = (
+                    [str(x) for x in pytest_runner["command"]] if pytest_runner else ["pytest"]
+                )
+                extra_flags = ["-q", "--override-ini=addopts="]
+                uses_no_tach = (repo / "tach.toml").is_file() or any(
+                    "-p" in (entry.get("argv") or []) and "no:tach" in (entry.get("argv") or [])
+                    for group in commands_cfg.values()
+                    if isinstance(group, list)
+                    for entry in group
+                    if isinstance(entry, dict)
+                )
+                if uses_no_tach:
+                    extra_flags.extend(["-p", "no:tach"])
+                cmds.append(
+                    {"name": "pytest_selected", "argv": [*pytest_cmd, *py_targets, *extra_flags]}
+                )
 
         for crate in crates:
             cmds.append({"name": f"cargo_test_{crate}", "argv": ["cargo", "test", "-p", crate]})
+
+        for sh_target in sh_targets:
+            cmds.append({"name": f"bash_test_{Path(sh_target).stem}", "argv": ["bash", sh_target]})
+
+        if ps1_targets:
+            pwsh_prefix = ["pwsh", "-NoProfile", "-File"]
+            for runner in profile.get("test_runners") or []:
+                if (
+                    isinstance(runner, dict)
+                    and runner.get("name") in {"pwsh_tests", "pwsh", "powershell"}
+                    and isinstance(runner.get("command"), list)
+                    and runner["command"]
+                ):
+                    cmd_head = [str(x) for x in runner["command"]]
+                    if cmd_head[-1].endswith(".ps1"):
+                        cmd_head = cmd_head[:-1]
+                    if cmd_head:
+                        pwsh_prefix = cmd_head
+                    break
+            for ps1_target in ps1_targets:
+                cmds.append(
+                    {
+                        "name": f"pwsh_test_{Path(ps1_target).stem}",
+                        "argv": [*pwsh_prefix, ps1_target],
+                    }
+                )
 
         if js_targets:
             js_runner = _detect_js_runner(repo, profile)

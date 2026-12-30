@@ -196,8 +196,52 @@ def detect_stack(repo_path: Path) -> dict[str, Any]:
             {"name": "go_test", "command": ["go", "test", "./..."], "config_file": "go.mod"}
         )
 
+    # Standalone Python tests without pyproject.toml / requirements.txt
+    if "python" not in languages and (repo / "tests").is_dir():
+        has_py_tests = any((repo / "tests").glob("test_*.py")) or any(
+            (repo / "tests").glob("*_test.py")
+        )
+        if has_py_tests:
+            languages.append("python")
+            runners.append(
+                {
+                    "name": "unittest",
+                    "command": ["python3", "-m", "unittest"],
+                    "config_file": None,
+                }
+            )
+
+    # Bash shell scripts & tests
+    if any(repo.glob("*.sh")) and (repo / "tests").is_dir() and any((repo / "tests").glob("*.sh")):
+        languages.append("bash")
+        run_all = repo / "tests" / "run_all.sh"
+        runners.append(
+            {
+                "name": "bash_tests",
+                "command": ["bash", "tests/run_all.sh"] if run_all.is_file() else ["bash"],
+                "config_file": "tests/run_all.sh" if run_all.is_file() else None,
+            }
+        )
+
+    # PowerShell scripts & tests
+    if (
+        any(repo.glob("*.ps1"))
+        and (repo / "tests").is_dir()
+        and any((repo / "tests").glob("*.ps1"))
+    ):
+        languages.append("powershell")
+        ps_tests = sorted(p.relative_to(repo).as_posix() for p in (repo / "tests").glob("*.ps1"))
+        runners.append(
+            {
+                "name": "pwsh_tests",
+                "command": ["pwsh", "-NoProfile", "-File", ps_tests[0]],
+                "config_file": ps_tests[0],
+            }
+        )
+
     for candidate in (
         "src",
+        "app",
         "crates",
         "python",
         "plugins",

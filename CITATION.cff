@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use Universal Lean Agentic Testing & TDD v2.0 in your engineering workflow or research, please cite it as below."
 title: "Universal Lean Agentic Testing & TDD v2.0"
-version: 2.0.0
+version: 2.0.1
 date-released: 2026-12-30
 license: MIT
 repository-code: "https://github.com/weby-homelab/lean-agentic-testing"

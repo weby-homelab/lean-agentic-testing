@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.1] - 2026-12-30
+
+### Added
+- Universal AI agent integration guides (`docs/agent-integration-guide.md` and `docs/uk/agent-integration-guide.uk.md`) with copy-paste rule blocks, agent-by-agent setup matrix (Antigravity, OpenCode, Codex, Claude Code, Cursor, GitHub Copilot, Windsurf, Cline/Roo Code, Aider), execution playbook, and JSON output interpretation tables.
+- Universal AI agent instructions section in `README.md` and `README.uk.md`.
+- Real-world example profile `examples/bash-powershell-cli.testing-profile.yaml` for cross-platform Bash + PowerShell + Python `unittest` repositories.
+- Stack detection and conservative selection support for Bash (`tests/*.sh`), PowerShell (`tests/*.ps1`), and standalone `unittest`-only Python repositories.
+
+### Fixed
+- Marked all `scripts/*.py` executable (`0755`) so `EXE001` passes under strict standalone Ruff configs.
+- Fixed `select_tests.py` AST matching for PEP 420 namespace and flat Python packages (e.g., `app/parser_service.py` imported as `from app.parser_service import ...`) by checking both full dotted paths and `source_roots`-stripped stems.
+- Added `"app"` to `detect_test_stack.py` `source_roots` discovery.
+- Fixed `select_tests.py` command generation to use configured `unittest` runner (without pytest-only `--override-ini=addopts=`) when `pytest` is absent.
+
 ## [2.0.0] - 2026-12-30
 
 ### Added
