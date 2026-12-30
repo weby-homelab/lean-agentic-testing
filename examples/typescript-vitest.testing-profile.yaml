@@ -1,0 +1,80 @@
+schema_version: 1
+project_id: typescript-vitest-example
+description: "Example testing profile for a TypeScript + Vitest web application"
+
+languages:
+  - typescript
+
+test_runners:
+  - name: vitest
+    command: ["npx", "vitest", "run"]
+    config_file: package.json
+
+source_roots:
+  - src
+
+test_roots:
+  - src
+  - tests
+
+doc_roots:
+  - docs
+  - README.md
+
+dependency_mappings:
+  - pattern: "src/api/**/*.ts"
+    tests: ["src/api"]
+    tier: T4
+    reason: "API client boundary"
+
+commands:
+  static_checks:
+    - name: eslint
+      argv: ["npm", "run", "lint"]
+    - name: typecheck
+      argv: ["npm", "run", "typecheck"]
+  focused_template: ["npx", "vitest", "run", "{target}"]
+  doc_checks:
+    - name: diff_check
+      argv: ["git", "diff", "--check"]
+  integration_checks: []
+  full_regression:
+    - name: vitest_full
+      argv: ["npx", "vitest", "run"]
+    - name: build
+      argv: ["npm", "run", "build"]
+  release_gates: []
+  scheduled_checks: []
+
+mandatory_gates:
+  coverage_floor: 75
+  require_ci: true
+  continue_on_error: false
+  required_checks:
+    - eslint
+    - typecheck
+    - vitest_full
+    - build
+
+global_invalidation_triggers:
+  - package.json
+  - package-lock.json
+  - tsconfig.json
+  - vite.config.ts
+  - .github/workflows/ci.yml
+
+performance_budgets:
+  mode: informational
+  static_s: 10
+  focused_s: 5
+  domain_unit_s: 60
+  pr_wall_s: 600
+
+evidence_requirements:
+  - exact_command
+  - working_directory
+  - exit_code
+  - duration_s
+  - counts_summary
+
+unsupported_components: []

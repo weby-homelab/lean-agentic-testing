@@ -1,0 +1,85 @@
+schema_version: 1
+project_id: example-project
+description: "Template testing profile for Universal Lean Agentic Testing & TDD v2.0"
+
+languages:
+  - python
+
+test_runners:
+  - name: pytest
+    command: ["pytest"]
+    config_file: pyproject.toml
+
+source_roots:
+  - src
+
+test_roots:
+  - tests
+
+doc_roots:
+  - docs
+  - README.md
+
+domain_boundaries:
+  - name: core
+    paths: ["src/core"]
+    tests: ["tests/unit"]
+    level: L1
+
+dependency_mappings:
+  - pattern: "src/core/*.py"
+    tests: ["tests/unit"]
+    tier: T3
+    reason: "Core domain module change"
+
+critical_invariants:
+  - id: INV-01
+    statement: "Replace with binding architectural or security invariant"
+    source: "docs/adr/0001.md"
+    protecting_tests: ["tests/unit/test_invariants.py"]
+
+commands:
+  static_checks:
+    - name: lint
+      argv: ["ruff", "check", "src", "tests"]
+  focused_template: ["pytest", "{target}", "-q", "--override-ini=addopts="]
+  doc_checks:
+    - name: diff_check
+      argv: ["git", "diff", "--check"]
+  integration_checks: []
+  full_regression:
+    - name: full_suite
+      argv: ["pytest", "tests", "-q"]
+  release_gates: []
+  scheduled_checks: []
+
+mandatory_gates:
+  coverage_floor: 70
+  warnings_as_errors: false
+  require_ci: true
+  continue_on_error: false
+  required_checks:
+    - lint
+    - full_suite
+
+global_invalidation_triggers:
+  - pyproject.toml
+  - uv.lock
+  - tests/conftest.py
+  - .github/workflows/ci.yml
+
+performance_budgets:
+  mode: informational
+  static_s: 10
+  focused_s: 5
+  domain_unit_s: 60
+  pr_wall_s: 600
+
+evidence_requirements:
+  - exact_command
+  - working_directory
+  - exit_code
+  - duration_s
+  - counts_summary
+
+unsupported_components: []

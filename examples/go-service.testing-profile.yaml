@@ -1,0 +1,75 @@
+schema_version: 1
+project_id: go-service-example
+description: "Example testing profile for a Go HTTP/gRPC microservice"
+
+languages:
+  - go
+
+test_runners:
+  - name: go_test
+    command: ["go", "test", "./..."]
+    config_file: go.mod
+
+source_roots:
+  - cmd
+  - internal
+  - pkg
+
+test_roots:
+  - internal
+  - pkg
+
+doc_roots:
+  - docs
+  - README.md
+
+dependency_mappings:
+  - pattern: "api/proto/*.proto"
+    tests: ["./..."]
+    tier: T6
+    reason: "Protobuf contract change impacts server and clients"
+
+commands:
+  static_checks:
+    - name: go_vet
+      argv: ["go", "vet", "./..."]
+  focused_template: ["go", "test", "{target}"]
+  doc_checks:
+    - name: diff_check
+      argv: ["git", "diff", "--check"]
+  integration_checks: []
+  full_regression:
+    - name: go_test_race
+      argv: ["go", "test", "-race", "./..."]
+  release_gates: []
+  scheduled_checks: []
+
+mandatory_gates:
+  coverage_floor: 70
+  require_ci: true
+  continue_on_error: false
+  required_checks:
+    - go_vet
+    - go_test_race
+
+global_invalidation_triggers:
+  - go.mod
+  - go.sum
+  - api/proto/*
+  - .github/workflows/ci.yml
+
+performance_budgets:
+  mode: informational
+  static_s: 10
+  focused_s: 5
+  domain_unit_s: 60
+  pr_wall_s: 600
+
+evidence_requirements:
+  - exact_command
+  - working_directory
+  - exit_code
+  - duration_s
+  - counts_summary
+
+unsupported_components: []

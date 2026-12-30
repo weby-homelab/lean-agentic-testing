@@ -1,0 +1,116 @@
+schema_version: 1
+project_id: python-rust-monorepo-example
+description: "Example testing profile for a hybrid Python + Rust monorepo"
+
+languages:
+  - python
+  - rust
+
+test_runners:
+  - name: pytest
+    command: ["pytest"]
+    config_file: pyproject.toml
+  - name: cargo_test
+    command: ["cargo", "test", "--workspace"]
+    config_file: Cargo.toml
+
+source_roots:
+  - src
+  - crates
+
+test_roots:
+  - tests
+
+doc_roots:
+  - docs
+  - README.md
+
+domain_boundaries:
+  - name: core_domain
+    paths: ["src/app/core"]
+    tests: ["tests/unit"]
+    level: L1
+  - name: ledger_crate
+    paths: ["crates/ledger"]
+    tests: ["tests/test_cross_language.py"]
+    level: L2
+
+dependency_mappings:
+  - pattern: "src/app/core/**/*.py"
+    tests: ["tests/unit"]
+    tier: T3
+    reason: "Pure domain module change"
+  - pattern: "contracts/*.json"
+    tests: ["tests/test_cross_language.py"]
+    tier: T6
+    reason: "Shared schema contract affects Python and Rust"
+
+critical_invariants:
+  - id: INV-01
+    statement: "Ledger hash-chain rejects self-consistent events with mismatched prev_event_hash"
+    source: "docs/adr/0001-ledger.md"
+    protecting_tests: ["tests/test_cross_language.py"]
+
+commands:
+  static_checks:
+    - name: ruff_check
+      argv: ["ruff", "check", "src", "tests"]
+    - name: mypy
+      argv: ["mypy", "src"]
+    - name: rust_fmt
+      argv: ["cargo", "fmt", "--all", "--", "--check"]
+    - name: rust_clippy
+      argv: ["cargo", "clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]
+  focused_template: ["pytest", "{target}", "-q", "--override-ini=addopts="]
+  doc_checks:
+    - name: diff_check
+      argv: ["git", "diff", "--check"]
+  integration_checks:
+    - name: cross_language
+      argv: ["pytest", "tests/test_cross_language.py", "-q"]
+  full_regression:
+    - name: pytest_full
+      argv: ["pytest", "tests", "-q"]
+    - name: cargo_full
+      argv: ["cargo", "test", "--workspace"]
+  release_gates: []
+  scheduled_checks: []
+
+mandatory_gates:
+  coverage_floor: 70
+  warnings_as_errors: false
+  require_ci: true
+  continue_on_error: false
+  required_checks:
+    - ruff_check
+    - mypy
+    - rust_fmt
+    - rust_clippy
+    - pytest_full
+    - cargo_full
+
+global_invalidation_triggers:
+  - pyproject.toml
+  - uv.lock
+  - Cargo.toml
+  - Cargo.lock
+  - tests/conftest.py
+  - contracts/*
+  - .github/workflows/ci.yml
+
+performance_budgets:
+  mode: informational
+  static_s: 10
+  focused_s: 5
+  domain_unit_s: 60
+  pr_wall_s: 600
+
+evidence_requirements:
+  - exact_command
+  - working_directory
+  - exit_code
+  - duration_s
+  - counts_summary
+  - coverage_pct
+
+unsupported_components: []
