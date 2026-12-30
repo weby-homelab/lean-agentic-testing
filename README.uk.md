@@ -172,6 +172,32 @@ python3 "$SKILL_DIR/scripts/validate_test_policy.py" /path/to/repo/.agents/testi
 - [Python + Rust монорепозиторій](examples/python-rust-monorepo.testing-profile.yaml)
 - [TypeScript + Vitest](examples/typescript-vitest.testing-profile.yaml)
 - [Go-сервіс](examples/go-service.testing-profile.yaml)
+- [Bash + PowerShell + Python unittest CLI](examples/bash-powershell-cli.testing-profile.yaml)
+
+---
+
+## Універсальні інструкції для будь-якого AI-агента
+
+Підходить для **Antigravity**, **OpenCode**, **Codex**, **Claude Code**, **Cursor**, **GitHub Copilot**, **Windsurf**, **Cline / Roo Code**, **Aider** та будь-якого CLI-агента. Повний плейбук і довідник JSON-відповідей: **[docs/uk/agent-integration-guide.uk.md](docs/uk/agent-integration-guide.uk.md)**.
+
+Скопіюйте цей блок у `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.cursorrules`, `.github/copilot-instructions.md` або `.windsurfrules`:
+
+```markdown
+## Testing Mandate (Universal Lean Agentic Testing & TDD v2.0)
+
+Before creating or running tests, identify the behavioral contract, existing evidence,
+affected dependencies, and cheapest trustworthy verification level (L0-L4 / T0-T7).
+
+1. Docs-only changes -> T0/L0 checks only (diff, links, drift, strict docs build).
+2. Feature / bugfix -> Red-Green-Refactor: confirm behavioral RED failure before coding.
+3. Iteration -> run `select_tests.py --repo . --git-diff --dry-run` for focused T1-T4.
+4. Safety fallback -> unknown impact, global trigger, or 0 tests for code => T6 full regression.
+5. Pre-PR / release -> run all mandatory project gates (`required_checks`, coverage floor).
+6. Anti-cheating -> never weaken assertions, add blind skip/xfail, compute expected from
+   production code, lower coverage floors, or claim speedup on `parity_mismatch`.
+7. Evidence -> report exact commands, exit codes, durations, counts, and mark unrun
+   checks as `UNVERIFIED` / `BLOCKED`.
+```
 
 ---
 

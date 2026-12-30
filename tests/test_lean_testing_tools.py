@@ -531,3 +531,99 @@ def test_install_sh_dry_run_copy_and_uninstall(tmp_path: Path) -> None:
     )
     assert rem.returncode == 0, rem.stderr
     assert not dest.exists()
+
+
+def test_detect_and_select_bash_powershell_unittest_and_pep420(tmp_path: Path) -> None:
+    # Bash + PowerShell + standalone unittest repo
+    cli_repo = tmp_path / "cli"
+    (cli_repo / "tests").mkdir(parents=True)
+    (cli_repo / "cli.sh").write_text("#!/usr/bin/env bash\n", encoding="utf-8")
+    (cli_repo / "cli.ps1").write_text("Write-Output 'ok'\n", encoding="utf-8")
+    (cli_repo / "tests" / "run_all.sh").write_text("#!/usr/bin/env bash\n", encoding="utf-8")
+    (cli_repo / "tests" / "test_bash.sh").write_text("#!/usr/bin/env bash\n", encoding="utf-8")
+    (cli_repo / "tests" / "test_cli.ps1").write_text("# ps test\n", encoding="utf-8")
+    (cli_repo / "tests" / "test_parity.py").write_text("import unittest\n", encoding="utf-8")
+    det = json.loads(_run_script("detect_test_stack.py", str(cli_repo)).stdout)
+    assert det["status"] == "ok"
+    assert set(det["languages"]) >= {"bash", "powershell", "python"}
+    runner_names = {r["name"] for r in det["test_runners"]}
+    assert {"bash_tests", "pwsh_tests", "unittest"} <= runner_names
+
+    (cli_repo / ".agents").mkdir()
+    (cli_repo / ".agents" / "testing-profile.json").write_text(
+        json.dumps(
+            _base_profile(
+                {
+                    "languages": ["bash", "powershell", "python"],
+                    "test_runners": [
+                        {"name": "bash_tests", "command": ["bash", "tests/run_all.sh"]},
+                        {"name": "pwsh_tests", "command": ["pwsh", "-NoProfile", "-File"]},
+                        {"name": "unittest", "command": ["python3", "-m", "unittest"]},
+                    ],
+                    "source_roots": ["."],
+                    "test_roots": ["tests"],
+                    "dependency_mappings": [
+                        {
+                            "pattern": "cli.sh",
+                            "tests": ["tests/test_bash.sh"],
+                            "tier": "T2",
+                            "reason": "Bash CLI",
+                        },
+                        {
+                            "pattern": "cli.ps1",
+                            "tests": ["tests/test_cli.ps1", "tests/test_parity.py"],
+                            "tier": "T2",
+                            "reason": "PS CLI + parity",
+                        },
+                    ],
+                }
+            )
+        ),
+        encoding="utf-8",
+    )
+    sh_plan = json.loads(
+        _run_script("select_tests.py", "--repo", str(cli_repo), "--changed", "cli.sh").stdout
+    )
+    assert sh_plan["commands"] == [
+        {"name": "bash_test_test_bash", "argv": ["bash", "tests/test_bash.sh"]}
+    ]
+
+    ps_plan = json.loads(
+        _run_script("select_tests.py", "--repo", str(cli_repo), "--changed", "cli.ps1").stdout
+    )
+    cmd_map = {c["name"]: c["argv"] for c in ps_plan["commands"]}
+    assert cmd_map["pwsh_test_test_cli"] == ["pwsh", "-NoProfile", "-File", "tests/test_cli.ps1"]
+    assert cmd_map["unittest_selected"] == ["python3", "-m", "unittest", "tests/test_parity.py"]
+    assert "--override-ini=addopts=" not in cmd_map["unittest_selected"]
+
+    # PEP 420 namespace package (no app/__init__.py)
+    ns_repo = tmp_path / "ns"
+    (ns_repo / "app").mkdir(parents=True)
+    (ns_repo / "tests").mkdir()
+    (ns_repo / ".agents").mkdir()
+    (ns_repo / "app" / "parser_service.py").write_text("def parse(x): return x\n", encoding="utf-8")
+    (ns_repo / "tests" / "test_parser.py").write_text(
+        "from app.parser_service import parse\ndef test_p(): assert parse(1) == 1\n",
+        encoding="utf-8",
+    )
+    (ns_repo / ".agents" / "testing-profile.json").write_text(
+        json.dumps(_base_profile({"source_roots": ["app"], "test_roots": ["tests"]})),
+        encoding="utf-8",
+    )
+    ns_det = json.loads(_run_script("detect_test_stack.py", str(ns_repo)).stdout)
+    assert "app" in ns_det["source_roots"]
+    ns_plan = json.loads(
+        _run_script(
+            "select_tests.py", "--repo", str(ns_repo), "--changed", "app/parser_service.py"
+        ).stdout
+    )
+    assert ns_plan["fallback_triggered"] is False
+    assert ns_plan["selected_tests"] == ["tests/test_parser.py"]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX executable bits")
+def test_cli_scripts_are_executable() -> None:
+    scripts = sorted(SCRIPTS_DIR.glob("*.py"))
+    assert len(scripts) == 5
+    for s in scripts:
+        assert os.access(s, os.X_OK), f"{s.name} must be executable (+x)"

@@ -1,6 +1,6 @@
 ---
 name: lean-agentic-testing
-version: 2.0.0
+version: 2.0.1
 description: "Universal Lean Agentic Testing & TDD v2.0 — ризик-орієнтований відбір тестів (L0-L4, T0-T7), поведінковий Red-Green-Refactor, цілісність контрактів, інженерія фікстур, безпечна міграція, Test Impact Analysis та відтворюване профілювання Before/After для Python, Rust, JS/TS, Go і невідомих стеків."
 ---
 
@@ -9,6 +9,7 @@ description: "Universal Lean Agentic Testing & TDD v2.0 — ризик-оріє�
 Канонічна англомовна версія скіла: [../../SKILL.md](../../SKILL.md).
 Повна специфікація українською: [SPEC.uk.md](SPEC.uk.md).
 Виміряний кейс: [case-study-power-framework.uk.md](case-study-power-framework.uk.md).
+Інструкція для будь-якого AI-агента: [agent-integration-guide.uk.md](agent-integration-guide.uk.md).
 
 ## Коли активувати
 

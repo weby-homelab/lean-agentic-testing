@@ -1,6 +1,6 @@
 ---
 name: lean-agentic-testing
-version: 2.0.0
+version: 2.0.1
 description: "Universal Lean Agentic Testing & TDD v2.0 — risk-based test selection (L0-L4, T0-T7), behavior-driven Red-Green-Refactor, contract integrity, fixture engineering, safe test migration, Test Impact Analysis, and reproducible Before/After profiling across Python, Rust, JS/TS, Go, and unknown stacks."
 ---
 
@@ -11,6 +11,7 @@ A compact, evidence-based testing protocol and CLI toolkit for AI coding agents 
 - Canonical specification: [SPEC.md](SPEC.md)
 - Ukrainian reference: [docs/uk/SKILL.uk.md](docs/uk/SKILL.uk.md)
 - Measured case study: [docs/case-study-power-framework.md](docs/case-study-power-framework.md)
+- Universal AI agent integration guide: [docs/agent-integration-guide.md](docs/agent-integration-guide.md)
 
 ## Activation Triggers
 

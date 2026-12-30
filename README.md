@@ -177,6 +177,32 @@ See ready-made examples in [examples/](examples/):
 - [Python + Rust Monorepo](examples/python-rust-monorepo.testing-profile.yaml)
 - [TypeScript + Vitest](examples/typescript-vitest.testing-profile.yaml)
 - [Go Service](examples/go-service.testing-profile.yaml)
+- [Bash + PowerShell + Python unittest CLI](examples/bash-powershell-cli.testing-profile.yaml)
+
+---
+
+## Universal Instructions for Any AI Coding Agent
+
+Works with **Antigravity**, **OpenCode**, **Codex**, **Claude Code**, **Cursor**, **GitHub Copilot**, **Windsurf**, **Cline / Roo Code**, **Aider**, and custom CLI agents. Full playbook & JSON output guide: **[docs/agent-integration-guide.md](docs/agent-integration-guide.md)**.
+
+Copy this rule block into your `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.cursorrules`, `.github/copilot-instructions.md`, or `.windsurfrules`:
+
+```markdown
+## Testing Mandate (Universal Lean Agentic Testing & TDD v2.0)
+
+Before creating or running tests, identify the behavioral contract, existing evidence,
+affected dependencies, and cheapest trustworthy verification level (L0-L4 / T0-T7).
+
+1. Docs-only changes -> T0/L0 checks only (diff, links, drift, strict docs build).
+2. Feature / bugfix -> Red-Green-Refactor: confirm behavioral RED failure before coding.
+3. Iteration -> run `select_tests.py --repo . --git-diff --dry-run` for focused T1-T4.
+4. Safety fallback -> unknown impact, global trigger, or 0 tests for code => T6 full regression.
+5. Pre-PR / release -> run all mandatory project gates (`required_checks`, coverage floor).
+6. Anti-cheating -> never weaken assertions, add blind skip/xfail, compute expected from
+   production code, lower coverage floors, or claim speedup on `parity_mismatch`.
+7. Evidence -> report exact commands, exit codes, durations, counts, and mark unrun
+   checks as `UNVERIFIED` / `BLOCKED`.
+```
 
 ---
 
@@ -184,9 +210,9 @@ See ready-made examples in [examples/](examples/):
 
 | Script | Purpose | Stdlib-Only? |
 | --- | --- | :---: |
-| `scripts/detect_test_stack.py` | Detect Python (`pyproject.toml`/`pytest.ini`/`setup.cfg`), Rust, JS/TS (`vitest`/`jest`/`playwright`/`mocha`/`bun test`), Go, lockfiles, workflows, and unknown stacks | Yes |
+| `scripts/detect_test_stack.py` | Detect Python (`pyproject.toml`/`pytest.ini`/`setup.cfg`/standalone `tests/`), Rust, JS/TS (`vitest`/`jest`/`playwright`/`mocha`/`bun test`), Go, Bash, PowerShell, lockfiles, workflows, and unknown stacks | Yes |
 | `scripts/validate_test_policy.py` | Validate profile schema and reject weakened gates (`continue_on_error: true`, `require_ci: false`, lowered `coverage_floor`, `eval`, shell wrappers like `bash -lc` / `cmd /c` / `pwsh -Command`, pipes/chaining, `bool`-as-`int`) | JSON: Yes / YAML: `PyYAML` |
-| `scripts/select_tests.py` | Plan minimal trustworthy tests from `--changed` or `--git-diff` (staged + unstaged + untracked), with `**/` globs, Rust `Cargo.toml` package lookup, JS/TS colocated & Go package heuristics, and conservative `T6` fallback | JSON: Yes / YAML: `PyYAML` |
+| `scripts/select_tests.py` | Plan minimal trustworthy tests from `--changed` or `--git-diff` (staged + unstaged + untracked), with `**/` globs, PEP 420 / `source_roots` Python AST matching, Rust `Cargo.toml` package lookup, JS/TS colocated, Go package, Bash/PowerShell/`unittest` heuristics, and conservative `T6` fallback | JSON: Yes / YAML: `PyYAML` |
 | `scripts/profile_tests.py` | Profile repeated runs with wall time, safe GNU `time` probing (`user`/`sys`/`maxrss_kb`, cleanly falling back on macOS/Windows), and pytest/cargo/JUnit totals | Yes |
 | `scripts/compare_test_runs.py` | Compare Baseline vs After JSON with environment parity checks, sample-size warnings, and strict **`parity_mismatch`** blocking of fake speedups | Yes |
 
